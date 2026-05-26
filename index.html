@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RE/MAX Sudeste — Análisis de desempeño</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --red:    #CC0000;
+    --dark:   #111318;
+    --mid:    #1E2535;
+    --accent: #0062CC;
+    --green:  #0D6E3A;
+    --amber:  #A05A00;
+    --danger: #8B1A1A;
+    --muted:  #6B7280;
+    --bg:     #F7F8FA;
+    --surface:#FFFFFF;
+    --border: #E4E7EC;
+    --lg:     #F0F2F6;
+    --lgreen: #D6F0E4;
+    --lamber: #FEF3C7;
+    --lred:   #FEE2E2;
+    --lblue:  #DBEAFE;
+    --purple: #534AB7;
+    --teal:   #0F6E56;
+    --radius: 10px;
+    --shadow: 0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.04);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--dark); font-size: 14px; line-height: 1.6; }
+
+  /* ── Header ── */
+  header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 2rem; display: flex; align-items: center; justify-content: space-between; height: 56px; position: sticky; top: 0; z-index: 100; }
+  .logo { display: flex; align-items: center; gap: 10px; }
+  .logo-mark { width: 28px; height: 28px; background: var(--red); border-radius: 6px; display: flex; align-items: center; justify-content: center; }
+  .logo-mark svg { width: 16px; height: 16px; fill: white; }
+  .logo-text { font-weight: 600; font-size: 14px; color: var(--dark); }
+  .logo-sub  { font-size: 12px; color: var(--muted); }
+  #agente-badge { font-size: 12px; font-weight: 500; padding: 4px 14px; background: var(--lg); border-radius: 20px; color: var(--muted); border: 1px solid var(--border); }
+
+  /* ── Layout ── */
+  .container { max-width: 900px; margin: 0 auto; padding: 1.5rem 1.5rem 4rem; }
+
+  /* ── API Key banner ── */
+  .api-banner { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 18px; margin-bottom: 1.5rem; display: flex; align-items: center; gap: 12px; }
+  .api-banner.ok { border-color: #86EFAC; background: #F0FDF4; }
+  .api-icon { width: 32px; height: 32px; border-radius: 8px; background: var(--lg); display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 16px; }
+  .api-banner.ok .api-icon { background: #DCFCE7; }
+  .api-body { flex: 1; }
+  .api-label { font-size: 12px; font-weight: 500; color: var(--muted); margin-bottom: 4px; }
+  .api-row { display: flex; gap: 8px; align-items: center; }
+  .api-row input { flex: 1; font-family: 'DM Mono', monospace; font-size: 12px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--dark); }
+  .api-row input:focus { outline: none; border-color: var(--accent); }
+  .btn-save-key { padding: 6px 14px; font-size: 12px; font-weight: 500; background: var(--accent); color: white; border: none; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+  .btn-save-key:hover { background: #0051AA; }
+  .key-status { font-size: 12px; color: var(--green); font-weight: 500; }
+
+  /* ── Tabs ── */
+  .tabs { display: flex; gap: 2px; margin-bottom: 1.5rem; background: var(--lg); padding: 3px; border-radius: 8px; width: fit-content; }
+  .tab { padding: 6px 16px; font-size: 13px; font-weight: 500; border-radius: 6px; cursor: pointer; color: var(--muted); background: transparent; border: none; transition: all .15s; }
+  .tab.active { background: var(--surface); color: var(--dark); box-shadow: var(--shadow); }
+  .panel { display: none; } .panel.active { display: block; }
+
+  /* ── Cards ── */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; margin-bottom: 1rem; box-shadow: var(--shadow); }
+  .card-title { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 12px; }
+
+  /* ── Form ── */
+  label.field-label { font-size: 12px; color: var(--muted); font-weight: 500; display: block; margin-bottom: 4px; }
+  input[type=text], input[type=number], select {
+    width: 100%; padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px;
+    font-family: inherit; font-size: 13px; color: var(--dark); background: var(--surface);
+    transition: border-color .15s;
+  }
+  input:focus, select:focus { outline: none; border-color: var(--accent); }
+  input[type=number] { text-align: center; }
+
+  /* ── Tabla mensual ── */
+  .mes-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .mes-table th { background: var(--mid); color: white; font-weight: 500; padding: 8px 10px; text-align: center; font-size: 12px; }
+  .mes-table th:first-child { text-align: left; border-radius: 8px 0 0 0; }
+  .mes-table th:last-child { border-radius: 0 8px 0 0; }
+  .mes-table td { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: center; }
+  .mes-table td:first-child { text-align: left; font-weight: 500; color: var(--muted); padding-left: 12px; }
+  .mes-table tr:last-child td { border-bottom: none; }
+  .mes-table tr:nth-child(even) td { background: var(--lg); }
+  .total-cell { font-weight: 600; color: var(--dark); background: var(--lg) !important; font-family: 'DM Mono', monospace; font-size: 12px; }
+
+  /* ── Semanas ── */
+  .week-header, .week-row { display: grid; grid-template-columns: 36px repeat(7, 1fr); gap: 5px; margin-bottom: 3px; align-items: center; }
+  .week-header span { font-size: 10px; font-weight: 600; color: var(--muted); text-align: center; text-transform: uppercase; }
+  .week-row label { font-size: 11px; color: var(--muted); text-align: center; font-family: 'DM Mono', monospace; }
+  .week-row input { font-size: 12px; padding: 4px 2px; }
+  .weeks-container { max-height: 340px; overflow-y: auto; padding: 6px; background: var(--lg); border-radius: 8px; border: 1px solid var(--border); }
+
+  /* ── Upload zones ── */
+  .upload-zone { border: 1.5px dashed var(--border); border-radius: var(--radius); padding: 1.5rem; text-align: center; cursor: pointer; color: var(--muted); font-size: 13px; transition: all .15s; }
+  .upload-zone:hover { border-color: var(--accent); background: var(--lblue); color: var(--accent); }
+  .upload-zone .icon { font-size: 28px; display: block; margin-bottom: 8px; }
+  .upload-zone .title { font-weight: 500; margin-bottom: 3px; color: var(--dark); }
+
+  /* ── Buttons ── */
+  .btn-primary { width: 100%; padding: 10px; background: var(--accent); color: white; border: none; border-radius: 8px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer; margin-top: 12px; transition: background .15s; }
+  .btn-primary:hover { background: #0051AA; }
+  .btn-primary:disabled { background: var(--border); color: var(--muted); cursor: not-allowed; }
+  .btn-sec { padding: 7px 14px; background: var(--surface); color: var(--dark); border: 1px solid var(--border); border-radius: 6px; font-family: inherit; font-size: 12px; font-weight: 500; cursor: pointer; transition: all .15s; }
+  .btn-sec:hover { background: var(--lg); }
+
+  /* ── Métricas ── */
+  .metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-bottom: 1rem; }
+  .metric { background: var(--lg); border-radius: 8px; padding: 12px; text-align: center; }
+  .metric .val { font-size: 22px; font-weight: 600; font-family: 'DM Mono', monospace; }
+  .metric .lbl { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .metric .est { font-size: 11px; margin-top: 2px; font-weight: 500; }
+  .ok  { color: var(--green); } .warn { color: var(--amber); } .bad { color: var(--danger); }
+
+  /* ── Progress bars ── */
+  .prog-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .prog-label { font-size: 12px; color: var(--muted); width: 180px; flex-shrink: 0; }
+  .prog-track { flex: 1; height: 7px; background: var(--lg); border-radius: 4px; overflow: hidden; }
+  .prog-fill  { height: 100%; border-radius: 4px; transition: width .5s ease; }
+  .prog-val   { font-size: 12px; font-weight: 600; width: 64px; text-align: right; font-family: 'DM Mono', monospace; }
+
+  /* ── Tabla RC/TS ── */
+  .data-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .data-table th { background: var(--mid); color: white; padding: 7px 10px; text-align: center; font-weight: 500; font-size: 11px; }
+  .data-table th:first-child { border-radius: 6px 0 0 0; text-align: left; }
+  .data-table th:last-child  { border-radius: 0 6px 0 0; }
+  .data-table td { padding: 6px 10px; border-bottom: 1px solid var(--border); text-align: center; font-family: 'DM Mono', monospace; }
+  .data-table td:first-child { text-align: left; font-family: 'DM Sans', sans-serif; font-weight: 500; }
+  .data-table tr:last-child td { border-bottom: none; background: var(--lgreen); font-weight: 600; }
+  .data-table tr:nth-child(even):not(:last-child) td { background: var(--lg); }
+
+  /* ── Diagnóstico ── */
+  .diag-row { display: flex; gap: 10px; align-items: flex-start; padding: 9px 0; border-bottom: 1px solid var(--border); }
+  .diag-row:last-child { border-bottom: none; }
+  .diag-area { font-size: 12px; font-weight: 600; color: var(--dark); width: 150px; flex-shrink: 0; padding-top: 1px; }
+  .diag-badge { font-size: 11px; font-weight: 600; padding: 2px 10px; border-radius: 20px; flex-shrink: 0; white-space: nowrap; }
+  .b-ok   { background: var(--lgreen); color: var(--green); }
+  .b-warn { background: var(--lamber); color: var(--amber); }
+  .b-bad  { background: var(--lred);   color: var(--danger); }
+  .diag-obs { font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+  /* ── Callouts ── */
+  .callout { border-radius: 8px; padding: 12px 16px; font-size: 13px; line-height: 1.6; margin-bottom: 12px; }
+  .callout.blue   { background: var(--lblue);  color: #1E3A8A; border-left: 3px solid var(--accent); }
+  .callout.amber  { background: var(--lamber); color: #78350F; border-left: 3px solid #F59E0B; }
+  .callout.green  { background: var(--lgreen); color: #064E3B; border-left: 3px solid var(--green); }
+  .callout.red    { background: var(--lred);   color: var(--danger); border-left: 3px solid #DC2626; }
+
+  /* ── AI response ── */
+  .ai-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; margin-top: 1rem; }
+  .ai-box .ai-header { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .ai-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+  .ai-title { font-size: 12px; font-weight: 600; color: var(--accent); text-transform: uppercase; letter-spacing: .05em; }
+  .ai-content { font-size: 13px; line-height: 1.8; color: var(--dark); white-space: pre-wrap; }
+  .ai-loading { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+  .spinner { width: 16px; height: 16px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Chart ── */
+  .chart-wrap { position: relative; width: 100%; margin-bottom: 8px; }
+  .chart-legend { display: flex; gap: 16px; font-size: 11px; color: var(--muted); flex-wrap: wrap; margin-top: 4px; }
+  .legend-item { display: flex; align-items: center; gap: 5px; }
+  .legend-color { width: 10px; height: 10px; border-radius: 2px; }
+  .legend-line  { width: 16px; height: 2px; }
+
+  /* ── Misc ── */
+  .section-title { font-size: 16px; font-weight: 600; color: var(--dark); margin-bottom: 1rem; margin-top: 1.5rem; display: flex; align-items: center; gap: 8px; }
+  .section-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .stat-trio { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-top: 10px; }
+  .hidden { display: none; }
+  #img-thumb { max-width: 100%; max-height: 100px; border-radius: 6px; border: 1px solid var(--border); margin-top: 8px; display: block; margin: 8px auto 0; }
+  .week-add-row { display: flex; gap: 8px; margin-top: 8px; }
+  @media (max-width: 600px) {
+    .grid2 { grid-template-columns: 1fr; }
+    .stat-trio { grid-template-columns: 1fr 1fr; }
+    header { padding: 0 1rem; }
+    .container { padding: 1rem 1rem 4rem; }
+    .mes-table { font-size: 11px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-mark">
+      <svg viewBox="0 0 16 16"><path d="M8 1L1 5v6l7 4 7-4V5L8 1z"/></svg>
+    </div>
+    <div>
+      <div class="logo-text">RE/MAX Sudeste</div>
+      <div class="logo-sub">Análisis de desempeño</div>
+    </div>
+  </div>
+  <div id="agente-badge">Sin agente</div>
+</header>
+
+<div class="container">
+
+  <!-- API Key -->
+  <div class="api-banner" id="api-banner">
+    <div class="api-icon">🔑</div>
+    <div class="api-body">
+      <div class="api-label">API Key de Anthropic — se guarda solo en este navegador</div>
+      <div class="api-row">
+        <input type="password" id="api-key-input" placeholder="sk-ant-api03-..." autocomplete="off">
+        <button class="btn-save-key" onclick="saveKey()">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('carga')">Datos de cartera</button>
+    <button class="tab" onclick="switchTab('semanas')">Trackeo semanal</button>
+    <button class="tab" onclick="switchTab('analisis')" id="tab-analisis">Análisis</button>
+  </div>
+
+  <!-- ══════════ PANEL CARGA ══════════ -->
+  <div class="panel active" id="panel-carga">
+
+    <div class="card">
+      <div class="card-title">Identificación del agente</div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap">
+        <div style="flex:2;min-width:200px">
+          <label class="field-label">Nombre completo</label>
+          <input type="text" id="nombre" placeholder="Nombre y apellido" oninput="updateBadge()">
+        </div>
+        <div style="flex:1;min-width:120px">
+          <label class="field-label">Captaciones totales del período</label>
+          <input type="number" id="captaciones" value="24" min="0">
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Cartera mensual — PV · PC · ALQ · CA</div>
+      <div style="overflow-x:auto">
+        <table class="mes-table">
+          <thead>
+            <tr>
+              <th>Métrica</th>
+              <th>Ene</th><th>Feb</th><th>Mar</th><th>Abr</th><th>May</th>
+              <th>Total</th>
+            </tr>
+          </thead>
+          <tbody id="mes-tbody"></tbody>
+        </table>
+      </div>
+      <div style="font-size:11px;color:var(--muted);margin-top:8px">PV = puntas venta · PC = puntas compra · ALQ = alquileres · CA = cartera activa</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Importar datos (opcional)</div>
+      <div class="grid2">
+        <div>
+          <div class="upload-zone" onclick="document.getElementById('file-excel').click()">
+            <span class="icon">📊</span>
+            <div class="title">Excel / CSV</div>
+            <div>Filas: PV, PC, ALQ, CA · Columnas: meses</div>
+          </div>
+          <input type="file" id="file-excel" accept=".xlsx,.xls,.csv" class="hidden" onchange="loadExcel(this)">
+        </div>
+        <div>
+          <div class="upload-zone" onclick="document.getElementById('file-img').click()">
+            <span class="icon">📷</span>
+            <div class="title">Foto del trackeo</div>
+            <div>Usala como referencia para cargar las semanas</div>
+          </div>
+          <input type="file" id="file-img" accept="image/*" class="hidden" onchange="previewImg(this)">
+          <div id="img-preview" class="hidden"><img id="img-thumb"></div>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn-primary" onclick="switchTab('semanas')">Continuar → Trackeo semanal</button>
+  </div>
+
+  <!-- ══════════ PANEL SEMANAS ══════════ -->
+  <div class="panel" id="panel-semanas">
+    <div class="callout blue" style="margin-bottom:1rem">Completá la actividad semana a semana. Podés ajustar el período con los botones de abajo.</div>
+
+    <div class="card">
+      <div class="card-title">Actividad semanal</div>
+      <div class="week-header">
+        <span>Sem.</span>
+        <span>Actividad</span>
+        <span>Referidos</span>
+        <span>Pre-buying</span>
+        <span>Pre-listing</span>
+        <span>Captaciones</span>
+        <span>Reservas</span>
+        <span>Cierres</span>
+      </div>
+      <div class="weeks-container" id="weeks-container"></div>
+      <div class="week-add-row">
+        <button class="btn-sec" onclick="addSemana()">+ Semana</button>
+        <button class="btn-sec" onclick="removeSemana()">− Quitar última</button>
+        <span style="font-size:12px;color:var(--muted);margin-left:4px;line-height:1" id="weeks-count">22 semanas</span>
+      </div>
+    </div>
+
+    <button class="btn-primary" onclick="generarAnalisis()">Generar análisis completo</button>
+  </div>
+
+  <!-- ══════════ PANEL ANÁLISIS ══════════ -->
+  <div class="panel" id="panel-analisis">
+    <div id="analisis-content">
+      <div style="text-align:center;padding:3rem;color:var(--muted)">
+        <div style="font-size:32px;margin-bottom:12px">📊</div>
+        <div style="font-size:14px">Cargá los datos y hacé clic en "Generar análisis completo"</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ── Estado global ────────────────────────────────────────────────────────────
+const MESES = ['Ene','Feb','Mar','Abr','May']
+const METRICAS = [
+  {key:'pv',  label:'PV (puntas venta)',  def:[0,1,2,2,3]},
+  {key:'pc',  label:'PC (puntas compra)', def:[0,0,1,0,0]},
+  {key:'alq', label:'ALQ (alquileres)',   def:[1,1,2,0,0]},
+  {key:'tot', label:'Total operaciones',  def:null, computed:true},
+  {key:'ca',  label:'CA (cartera activa)',def:[21,25,24,26,27]},
+]
+const DEFAULT_WEEKS = [
+  [3,2,1,2,1,2,0],[1,1,0,1,1,2,0],[2,0,0,0,0,0,0],[9,0,0,1,1,0,0],
+  [17,0,0,1,5,0,0],[14,1,1,3,1,7,0],[9,0,0,3,3,0,2],[8,0,0,1,1,0,0],
+  [8,1,1,1,0,2,0],[21,2,2,4,0,0,5],[16,1,4,2,0,3,0],[11,1,0,1,1,2,0],
+  [14,0,0,1,0,2,0],[10,2,0,1,0,0,0],[10,3,0,2,1,2,2],[10,0,1,1,0,0,0],
+  [5,4,1,0,3,0,2],[11,1,0,0,3,0,0],[7,2,0,0,0,3,0],[13,1,0,1,1,1,0],
+  [8,1,0,1,1,1,0],[17,4,1,2,2,0,0]
+]
+let numSemanas = 22
+let chartAct = null, chartPL = null
+
+// ── Init ─────────────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  buildMesTable()
+  renderSemanas()
+  loadSavedKey()
+})
+
+// ── API Key ──────────────────────────────────────────────────────────────────
+function loadSavedKey() {
+  const k = localStorage.getItem('remax_api_key')
+  if (k) {
+    document.getElementById('api-key-input').value = k
+    setKeyOK()
+  }
+}
+function saveKey() {
+  const k = document.getElementById('api-key-input').value.trim()
+  if (!k.startsWith('sk-ant')) { alert('La API key debe empezar con sk-ant...'); return }
+  localStorage.setItem('remax_api_key', k)
+  setKeyOK()
+}
+function setKeyOK() {
+  const b = document.getElementById('api-banner')
+  b.classList.add('ok')
+  b.querySelector('.api-icon').textContent = '✅'
+  b.querySelector('.api-label').textContent = 'API key configurada'
+  const row = b.querySelector('.api-row')
+  row.innerHTML = '<span class="key-status">✓ Guardada en este navegador</span><button class="btn-sec" style="font-size:11px" onclick="clearKey()">Cambiar</button>'
+}
+function clearKey() {
+  localStorage.removeItem('remax_api_key')
+  location.reload()
+}
+
+// ── Tabs ─────────────────────────────────────────────────────────────────────
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((t,i)=>{
+    t.classList.toggle('active', ['carga','semanas','analisis'][i]===name)
+  })
+  document.querySelectorAll('.panel').forEach((p,i)=>{
+    p.classList.toggle('active', ['panel-carga','panel-semanas','panel-analisis'][i]==='panel-'+name)
+  })
+}
+
+// ── Badge ────────────────────────────────────────────────────────────────────
+function updateBadge() {
+  const n = document.getElementById('nombre').value.trim()
+  document.getElementById('agente-badge').textContent = n || 'Sin agente'
+}
+
+// ── Tabla mensual ────────────────────────────────────────────────────────────
+function buildMesTable() {
+  const tbody = document.getElementById('mes-tbody')
+  tbody.innerHTML = ''
+  METRICAS.forEach(m => {
+    const tr = document.createElement('tr')
+    let tds = `<td>${m.label}</td>`
+    if (m.computed) {
+      MESES.forEach((_,i) => tds += `<td class="total-cell" id="tot${i}">—</td>`)
+      tds += `<td class="total-cell" id="tot-total">—</td>`
+    } else {
+      MESES.forEach((mes,i) => {
+        tds += `<td><input type="number" min="0" value="${m.def[i]}" id="${m.key}${i}" oninput="updateTotals()" style="width:52px"></td>`
+      })
+      tds += `<td class="total-cell" id="${m.key}-total">—</td>`
+    }
+    tr.innerHTML = tds
+    tbody.appendChild(tr)
+  })
+  updateTotals()
+}
+
+function gv(id) { return parseFloat(document.getElementById(id)?.value)||0 }
+
+function updateTotals() {
+  let grandTotal = 0
+  MESES.forEach((_,i) => {
+    const tot = gv(`pv${i}`) + gv(`pc${i}`) + gv(`alq${i}`)
+    const el = document.getElementById(`tot${i}`)
+    if(el) el.textContent = tot
+    grandTotal += tot
+  })
+  ;['pv','pc','alq','ca'].forEach(k => {
+    let s=0; MESES.forEach((_,i)=>s+=gv(`${k}${i}`))
+    const el = document.getElementById(`${k}-total`)
+    if(el) el.textContent = k==='ca' ? (s/5).toFixed(1)+' avg' : s
+  })
+  const tEl = document.getElementById('tot-total')
+  if(tEl) tEl.textContent = grandTotal
+}
+
+// ── Semanas ──────────────────────────────────────────────────────────────────
+function renderSemanas() {
+  const prev = {}
+  for(let i=1;i<=50;i++) ['act','ref','pb','pl','cap','res','cie'].forEach(f=>{
+    const el = document.getElementById(`${f}${i}`)
+    if(el) prev[`${f}${i}`]=el.value
+  })
+  const c = document.getElementById('weeks-container')
+  const fields = ['act','ref','pb','pl','cap','res','cie']
+  let html = ''
+  for(let i=1;i<=numSemanas;i++){
+    const def = DEFAULT_WEEKS[i-1]||[0,0,0,0,0,0,0]
+    html += `<div class="week-row"><label>${i}</label>`
+    fields.forEach((f,fi)=>{
+      const id=`${f}${i}`, val=prev[id]!==undefined?prev[id]:def[fi]
+      html+=`<input type="number" min="0" value="${val}" id="${id}">`
+    })
+    html+=`</div>`
+  }
+  c.innerHTML = html
+  document.getElementById('weeks-count').textContent = `${numSemanas} semanas`
+}
+function addSemana()    { numSemanas++; renderSemanas() }
+function removeSemana() { if(numSemanas>1){numSemanas--;renderSemanas()} }
+
+function getWeeksData() {
+  const fields=['act','ref','pb','pl','cap','res','cie']
+  const r={}; fields.forEach(f=>r[f]=[])
+  for(let i=1;i<=numSemanas;i++) fields.forEach(f=>r[f].push(gv(`${f}${i}`)))
+  return r
+}
+
+// ── Excel import ─────────────────────────────────────────────────────────────
+function loadExcel(input) {
+  const file = input.files[0]; if(!file) return
+  const reader = new FileReader()
+  reader.onload = e => {
+    try {
+      const wb = XLSX.read(e.target.result,{type:'binary'})
+      const ws = wb.Sheets[wb.SheetNames[0]]
+      const data = XLSX.utils.sheet_to_json(ws,{header:1})
+      let idxPV=-1,idxPC=-1,idxCA=-1,idxALQ=-1
+      data.forEach((row,i)=>{
+        const f=String(row[0]||'').toUpperCase()
+        if(f==='PV'||f.includes('VENTA')) idxPV=i
+        if(f==='PC'||f.includes('COMPRA')) idxPC=i
+        if(f==='CA'||f.includes('CARTERA')) idxCA=i
+        if(f==='ALQ'||f.includes('ALQUIL')) idxALQ=i
+      })
+      ;[['pv',idxPV],['pc',idxPC],['ca',idxCA],['alq',idxALQ]].forEach(([key,idx])=>{
+        if(idx<0) return
+        MESES.forEach((_,i)=>{
+          const el=document.getElementById(`${key}${i}`)
+          const val=data[idx]?.[i+1]
+          if(el&&val!==undefined&&val!=='') el.value=parseFloat(val)||0
+        })
+      })
+      const nameRow=data.find(r=>String(r[0]||'').length>3&&!String(r[0]||'').match(/^(PV|PC|CA|ALQ|TOTAL|AGENTE)/i))
+      if(nameRow?.[0]){ document.getElementById('nombre').value=String(nameRow[0]).trim(); updateBadge() }
+      updateTotals()
+      alert('Datos importados. Revisá que los valores sean correctos.')
+    } catch(e){ alert('No se pudo leer el archivo. Verificá el formato.') }
+  }
+  reader.readAsBinaryString(file)
+}
+
+function previewImg(input) {
+  const file=input.files[0]; if(!file) return
+  const reader=new FileReader()
+  reader.onload=e=>{
+    document.getElementById('img-thumb').src=e.target.result
+    document.getElementById('img-preview').classList.remove('hidden')
+  }
+  reader.readAsDataURL(file)
+}
+
+// ── Análisis principal ────────────────────────────────────────────────────────
+function avg(arr){ return arr.reduce((a,b)=>a+b,0)/arr.length }
+function pct(v,t){ return t>0?Math.round(v/t*1000)/10:0 }
+
+function generarAnalisis() {
+  switchTab('analisis')
+  const nombre = document.getElementById('nombre').value.trim()||'Agente'
+  const sd = getWeeksData()
+  const labels = Array.from({length:numSemanas},(_,i)=>`S${i+1}`)
+  const pvM=[],pcM=[],caM=[]
+  MESES.forEach((_,i)=>{pvM.push(gv(`pv${i}`));pcM.push(gv(`pc${i}`));caM.push(gv(`ca${i}`))})
+  const caActual=caM[caM.length-1], pvTotal=pvM.reduce((a,b)=>a+b,0), pcTotal=pcM.reduce((a,b)=>a+b,0)
+  const captaciones=gv('captaciones')
+  const rcMes=MESES.map((_,i)=>pct(pvM[i],caM[i]))
+  const tsMes=MESES.map((_,i)=>pct(pvM[i]+pcM[i],caM[i]))
+  const rcAct=rcMes[rcMes.length-1], tsAct=tsMes[tsMes.length-1]
+  const avgAct=Math.round(avg(sd.act)*10)/10
+  const avgPlPb=Math.round(avg(sd.pl.map((v,i)=>v+sd.pb[i]))*10)/10
+  const avgRef=Math.round(avg(sd.ref)*10)/10
+  const semMeta=sd.act.filter(a=>a>=15).length
+
+  function st(v,meta,ok='OK',near='Cerca',low='Bajo meta'){
+    if(v>=meta)return{txt:ok,cls:'b-ok',col:'var(--green)'}
+    if(v>=meta*.75)return{txt:near,cls:'b-warn',col:'var(--amber)'}
+    return{txt:low,cls:'b-bad',col:'var(--danger)'}
+  }
+  const stCA=caActual>=20?{txt:'OK',cls:'b-ok',col:'var(--green)'}:caActual>=11?{txt:'En desarrollo',cls:'b-warn',col:'var(--amber)'}:{txt:'Bajo meta',cls:'b-bad',col:'var(--danger)'}
+  const stRC=st(rcAct,10), stTS=st(tsAct,15), stAct=st(avgAct,15), stPL=st(avgPlPb,3), stRef=st(avgRef,2)
+
+  const rc_ts_rows = MESES.map((m,i)=>{
+    const rc=rcMes[i],ts=tsMes[i],isLast=i===MESES.length-1
+    const rcC=rc>=10?'var(--green)':rc>=7?'var(--amber)':'var(--danger)'
+    const tsC=ts>=15?'var(--green)':ts>=10?'var(--amber)':'var(--danger)'
+    return `<tr>
+      <td>${isLast?`<strong>${m}</strong>`:m}</td>
+      <td>${pvM[i]}</td><td>${pcM[i]}</td><td>${caM[i]}</td>
+      <td style="color:${rcC};font-weight:600">${rc}%</td>
+      <td style="color:${rcC}">${rc>=10?'OK':rc>=7?'~cerca':'Bajo'}</td>
+      <td style="color:${tsC};font-weight:600">${ts}%</td>
+      <td style="color:${tsC}">${ts>=15?'OK':ts>=10?'~cerca':'Bajo'}</td>
+    </tr>`
+  }).join('')
+
+  const diag_rows = [
+    {area:'Cartera activa',val:`${caActual} props`,st:stCA,obs:caActual>=20?`Por encima de la meta de +20. Negocio en zona rentable.`:caActual>=11?`En zona de desarrollo. Empujar hacia +20.`:`Negocio lento. Foco urgente en prospección y pre-listing.`},
+    {area:'RC último mes',val:`${rcAct}%`,st:stRC,obs:rcAct>=10?`Rotación de oferta en meta (≥10%).`:`RC ${rcAct}% bajo meta. Revisar en orden: exclusividad → precio → marketing.`},
+    {area:'TS último mes',val:`${tsAct}%`,st:stTS,obs:tsAct>=15?`Tasa de servicio en meta (≥15%).`:`TS ${tsAct}% bajo meta. Generar búsquedas activas y puntas compradoras.`},
+    {area:'Actividad',val:`${avgAct}/sem`,st:stAct,obs:`Promedio ${avgAct}/sem contra meta de 15. Llegó a meta en ${semMeta} de ${numSemanas} semanas (${Math.round(semMeta/numSemanas*100)}%).`},
+    {area:'PL + PB combinados',val:`${avgPlPb}/sem`,st:stPL,obs:`Meta 3/sem en total. Palanca directa sobre la efectividad de captación.`},
+    {area:'Referidos nuevos',val:`${avgRef}/sem`,st:stRef,obs:`Meta 2/sem. Generación de prospección sistemática.`},
+  ]
+
+  const html = `
+  <div class="section-title">Métricas clave — ${nombre}</div>
+  <div class="metric-grid">
+    <div class="metric"><div class="val ${stCA.cls.replace('b-','')}">${caActual}</div><div class="lbl">Cartera activa</div><div class="est" style="color:${stCA.col}">${stCA.txt}</div></div>
+    <div class="metric"><div class="val ${stRC.cls.replace('b-','')}">${rcAct}%</div><div class="lbl">RC último mes</div><div class="est" style="color:${stRC.col}">${stRC.txt}</div></div>
+    <div class="metric"><div class="val ${stTS.cls.replace('b-','')}">${tsAct}%</div><div class="lbl">TS último mes</div><div class="est" style="color:${stTS.col}">${stTS.txt}</div></div>
+    <div class="metric"><div class="val">${pvTotal}</div><div class="lbl">Pv total período</div><div class="est" style="color:var(--muted)">puntas venta</div></div>
+    <div class="metric"><div class="val">${pcTotal}</div><div class="lbl">Pc total período</div><div class="est" style="color:var(--muted)">puntas compra</div></div>
+    <div class="metric"><div class="val">${captaciones}</div><div class="lbl">Captaciones</div><div class="est" style="color:var(--muted)">${numSemanas} semanas</div></div>
+  </div>
+
+  <div style="margin-bottom:1rem">
+    <div class="card-title" style="font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px">Metas de actividad semanal</div>
+    <div class="prog-row"><div class="prog-label">Cara a cara (meta: 15/sem)</div><div class="prog-track"><div class="prog-fill" style="width:${Math.min(avgAct/15*100,100)}%;background:${avgAct>=15?'var(--green)':'var(--amber)'}"></div></div><div class="prog-val" style="color:${avgAct>=15?'var(--green)':'var(--amber)'}">${avgAct}/sem</div></div>
+    <div class="prog-row"><div class="prog-label">PL + PB combinados (meta: 3)</div><div class="prog-track"><div class="prog-fill" style="width:${Math.min(avgPlPb/3*100,100)}%;background:${avgPlPb>=3?'var(--green)':'var(--amber)'}"></div></div><div class="prog-val" style="color:${avgPlPb>=3?'var(--green)':'var(--amber)'}">${avgPlPb}/sem</div></div>
+    <div class="prog-row"><div class="prog-label">Referidos nuevos (meta: 2)</div><div class="prog-track"><div class="prog-fill" style="width:${Math.min(avgRef/2*100,100)}%;background:${avgRef>=2?'var(--green)':'var(--amber)'}"></div></div><div class="prog-val" style="color:${avgRef>=2?'var(--green)':'var(--amber)'}">${avgRef}/sem</div></div>
+  </div>
+
+  <div class="section-title">RC y TS por mes</div>
+  <div class="card" style="padding:.75rem;overflow-x:auto">
+    <table class="data-table">
+      <thead><tr><th>Mes</th><th>Pv</th><th>Pc</th><th>CA</th><th>RC = Pv÷CA</th><th>Meta</th><th>TS = (Pv+Pc)÷CA</th><th>Meta</th></tr></thead>
+      <tbody>${rc_ts_rows}</tbody>
+    </table>
+    <div style="font-size:11px;color:var(--muted);margin-top:8px">Fila verde = mes más reciente. Meta RC ≥10% · Meta TS ≥15%</div>
+  </div>
+
+  <div class="section-title">Actividad semanal — ${numSemanas} semanas</div>
+  <div class="card">
+    <div class="chart-wrap" style="height:160px"><canvas id="chartAct"></canvas></div>
+    <div class="chart-legend">
+      <div class="legend-item"><div class="legend-color" style="background:#185FA5"></div>Actividad (azul oscuro = en meta)</div>
+      <div class="legend-item"><div class="legend-line" style="background:#DC2626"></div>Meta (15)</div>
+      <div class="legend-item"><div class="legend-line" style="background:#B45309;border-top:2px dashed #B45309"></div>Promedio (${avgAct})</div>
+    </div>
+    <div class="stat-trio" style="margin-top:10px">
+      <div class="metric"><div class="val bad">${avgAct}</div><div class="lbl">Promedio/sem</div></div>
+      <div class="metric"><div class="val warn">${semMeta}/${numSemanas}</div><div class="lbl">Semanas en meta</div></div>
+      <div class="metric"><div class="val bad">${numSemanas-semMeta}/${numSemanas}</div><div class="lbl">Bajo meta</div></div>
+    </div>
+  </div>
+
+  <div class="section-title">Pre-listing + Pre-buying — meta 3 combinados/sem</div>
+  <div class="card">
+    <div class="chart-wrap" style="height:130px"><canvas id="chartPL"></canvas></div>
+    <div class="chart-legend">
+      <div class="legend-item"><div class="legend-color" style="background:#534AB7"></div>Pre-listing</div>
+      <div class="legend-item"><div class="legend-color" style="background:#0F6E56"></div>Pre-buying</div>
+      <div class="legend-item"><div class="legend-line" style="background:#DC2626"></div>Meta combinada (3)</div>
+    </div>
+  </div>
+
+  <div class="section-title">Diagnóstico</div>
+  <div class="card">
+    ${diag_rows.map(r=>`<div class="diag-row">
+      <div class="diag-area">${r.area}</div>
+      <div class="diag-badge ${r.st.cls}">${r.st.txt}</div>
+      <div class="diag-obs">${r.obs}</div>
+    </div>`).join('')}
+  </div>
+
+  <div class="section-title">Diagnóstico IA — plan de acción para el 1:1</div>
+  <div class="ai-box" id="ai-box">
+    <div class="ai-header"><div class="ai-dot"></div><div class="ai-title">Analizando con IA...</div></div>
+    <div class="ai-loading" id="ai-loading"><div class="spinner"></div>Generando diagnóstico y plan de acción...</div>
+    <div class="ai-content hidden" id="ai-content"></div>
+  </div>`
+
+  document.getElementById('analisis-content').innerHTML = html
+
+  setTimeout(() => {
+    buildCharts(sd, labels, avgAct)
+    callAPI(nombre, {caActual,pvTotal,pcTotal,captaciones,rcAct,tsAct,rcMes,tsMes,avgAct,avgPlPb,avgRef,semMeta,numSemanas,pvM,pcM,caM})
+  }, 100)
+}
+
+function buildCharts(sd, labels, avgAct) {
+  if(chartAct){chartAct.destroy();chartAct=null}
+  if(chartPL){chartPL.destroy();chartPL=null}
+  const ctxA = document.getElementById('chartAct')
+  if(ctxA) chartAct = new Chart(ctxA, {
+    type:'bar',
+    data:{labels, datasets:[
+      {data:sd.act, backgroundColor:sd.act.map(v=>v>=15?'#185FA5':'#93C5FD'), borderWidth:0},
+      {data:Array(sd.act.length).fill(15), type:'line', borderColor:'#DC2626', borderWidth:1.5, pointRadius:0, fill:false},
+      {data:Array(sd.act.length).fill(avgAct), type:'line', borderColor:'#B45309', borderWidth:1.2, pointRadius:0, fill:false, borderDash:[4,3]},
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{x:{ticks:{font:{size:9},autoSkip:sd.act.length>16,maxRotation:0},grid:{display:false}},
+              y:{min:0,ticks:{stepSize:5,font:{size:9}},grid:{color:'rgba(0,0,0,.05)'}}}},
+  })
+  const ctxP = document.getElementById('chartPL')
+  if(ctxP) chartPL = new Chart(ctxP, {
+    type:'bar',
+    data:{labels, datasets:[
+      {label:'Pre-listing', data:sd.pl, backgroundColor:'#534AB7', borderWidth:0, stack:'s'},
+      {label:'Pre-buying',  data:sd.pb, backgroundColor:'#0F6E56', borderWidth:0, stack:'s'},
+      {data:Array(sd.pl.length).fill(3), type:'line', borderColor:'#DC2626', borderWidth:1.5, pointRadius:0, fill:false},
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{x:{ticks:{font:{size:9},autoSkip:sd.pl.length>16,maxRotation:0},grid:{display:false}},
+              y:{min:0,max:7,ticks:{stepSize:1,font:{size:9}},grid:{color:'rgba(0,0,0,.05)'},stacked:true}}},
+  })
+}
+
+// ── Llamada a la API de Anthropic ─────────────────────────────────────────────
+async function callAPI(nombre, datos) {
+  const key = localStorage.getItem('remax_api_key')
+  const aiBox = document.getElementById('ai-box')
+  const aiLoading = document.getElementById('ai-loading')
+  const aiContent = document.getElementById('ai-content')
+  const aiTitle = aiBox.querySelector('.ai-title')
+
+  if (!key) {
+    aiLoading.classList.add('hidden')
+    aiContent.classList.remove('hidden')
+    aiContent.textContent = 'No hay API key configurada. Agregala en la parte superior de la página para obtener el diagnóstico IA.'
+    return
+  }
+
+  const {caActual,pvTotal,pcTotal,captaciones,rcAct,tsAct,rcMes,tsMes,avgAct,avgPlPb,avgRef,semMeta,numSemanas,pvM,pcM,caM} = datos
+  const mesesStr = ['Ene','Feb','Mar','Abr','May'].map((m,i)=>`${m}: RC=${rcMes[i]}% TS=${tsMes[i]}% Pv=${pvM[i]} Pc=${pcM[i]} CA=${caM[i]}`).join(' | ')
+
+  const prompt = `Sos el manager de una oficina inmobiliaria. Analizá el desempeño del agente ${nombre} y generá un diagnóstico concreto + plan de acción para la reunión 1:1.
+
+DATOS DEL AGENTE:
+- Cartera activa actual: ${caActual} propiedades (meta: +20)
+- Pv total del período: ${pvTotal} | Pc total: ${pcTotal}
+- RC último mes: ${rcAct}% (meta ≥10%) | TS último mes: ${tsAct}% (meta ≥15%)
+- Captaciones totales: ${captaciones} en ${numSemanas} semanas
+- RC y TS por mes: ${mesesStr}
+- Actividad promedio semanal: ${avgAct}/sem (meta: 15 cara a cara)
+- PL+PB combinados promedio: ${avgPlPb}/sem (meta: 3/sem en total)
+- Referidos nuevos promedio: ${avgRef}/sem (meta: 2/sem)
+- Semanas en meta de actividad: ${semMeta} de ${numSemanas} (${Math.round(semMeta/numSemanas*100)}%)
+
+CONTEXTO DEL SISTEMA DE MÉTRICAS:
+- RC = Pv ÷ CA del mismo mes (rotación de oferta)
+- TS = (Pv + Pc) ÷ CA del mismo mes (tasa de servicio, incluye demanda)
+- PL + PB = Pre-listing + Pre-buying combinados (meta 3/sem total, no por separado)
+- El diagnóstico sigue este orden: cartera → RC (oferta) → TS (demanda) → actividad
+
+Generá:
+1. LECTURA DEL PERFIL (2-3 párrafos): qué dicen los números, cuál es el patrón central, qué está bien y qué no
+2. BRECHAS PRIORITARIAS (lista concreta): las 2-3 cosas más importantes a resolver en orden
+3. PLAN DE ACCIÓN PARA EL 1:1 (acciones concretas con día/hora/compromiso): qué preguntarle, qué compromisos pedir, cómo medir la semana siguiente
+
+Sé directo, concreto y basado en los datos. Sin relleno.`
+
+  try {
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': key,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1200,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    })
+
+    if (!response.ok) {
+      const err = await response.json().catch(()=>({}))
+      throw new Error(err?.error?.message || `Error ${response.status}`)
+    }
+
+    const data = await response.json()
+    const text = data.content?.map(b=>b.text||'').join('') || ''
+
+    aiLoading.classList.add('hidden')
+    aiContent.classList.remove('hidden')
+    aiTitle.textContent = 'Diagnóstico IA'
+    aiContent.textContent = text
+
+  } catch(err) {
+    aiLoading.classList.add('hidden')
+    aiContent.classList.remove('hidden')
+    aiTitle.textContent = 'Error al conectar con la API'
+    aiContent.textContent = `No se pudo obtener el diagnóstico: ${err.message}\n\nVerificá que la API key sea correcta y que tengas saldo disponible en platform.anthropic.com`
+  }
+}
+</script>
+</body>
+</html>
